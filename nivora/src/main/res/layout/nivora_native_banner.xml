@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native ad, BANNER size.
+     The SDK draws the AdChoices icon in the top right corner, so about 20dp stays free there.
+     layoutDirection is fixed, because AdChoices stays on the right in right-to-left languages too. -->
+<com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/nivora_native_banner_height"
+    android:background="@drawable/nivora_native_background"
+    android:layoutDirection="ltr">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@+id/nivora_icon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="8dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            tools:src="@android:drawable/sym_def_app_icon" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="15dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <TextView style="@style/NivoraNativeBadge" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/nivora_headline"
+                style="@style/NivoraNativeHeadline"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="1dp"
+                android:layout_weight="1"
+                android:textSize="13sp"
+                tools:text="Headline of the ad" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/nivora_cta"
+            style="@style/NivoraNativeCta"
+            android:layout_width="96dp"
+            android:layout_height="34dp"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="8dp"
+            android:textSize="13sp"
+            tools:text="Install" />
+    </LinearLayout>
+</com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView>

@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -26,6 +27,7 @@ class NativeAdSlot internal constructor(
     private val activity: Activity,
     refreshIntervalMillis: Long,
     leadTimeMillis: Long,
+    private val skeletonRes: Int, // 0 = no skeleton
     private val bind: (ad: NativeAd, parent: ViewGroup) -> View,
 ) : FrameLayout(activity) {
 
@@ -48,6 +50,9 @@ class NativeAdSlot internal constructor(
     private var loading = false
     private var slotVisible = false
     private var destroyed = false
+    private var skeleton: View? = null
+    private var skeletonUsed = false // only before the first ad, never during a refresh
+    private val skeletonTimeout = Runnable { if (current == null) hideSkeleton() }
 
     init {
         if (intervalMillis != 0L && intervalMillis != refreshIntervalMillis) {
@@ -60,6 +65,7 @@ class NativeAdSlot internal constructor(
         if (destroyed) return
         destroyed = true
         stopCycle()
+        hideSkeleton()
         removeAllViews()
         current?.destroy()
         next?.destroy()
@@ -71,6 +77,12 @@ class NativeAdSlot internal constructor(
     internal fun load() {
         if (loading || destroyed) return
         loading = true
+        if (current == null && !skeletonUsed && skeletonRes != 0) {
+            skeletonUsed = true
+            skeleton = LayoutInflater.from(context).inflate(skeletonRes, this, false).also { addView(it) }
+            // If no ad can come (no consent, offline for long), don't leave a fake ad on screen.
+            main.postDelayed(skeletonTimeout, SKELETON_TIMEOUT)
+        }
         AdsManager.loadNative(activity, onFailed = ::onLoadFailed, onLoaded = ::onLoaded)
     }
 
@@ -88,12 +100,14 @@ class NativeAdSlot internal constructor(
 
     private fun onLoadFailed() {
         loading = false
+        if (current == null) hideSkeleton()
         // Slot still empty: no impression will ever start a cycle, so start one to try again.
         if (current == null) startCycle()
     }
 
     private fun show(ad: NativeAd) {
         stopCycle()
+        hideSkeleton()
         val old = current
         current = ad
         impressed = false
@@ -110,6 +124,12 @@ class NativeAdSlot internal constructor(
         removeAllViews()
         addView(bind(ad, this))
         old?.destroy()
+    }
+
+    private fun hideSkeleton() {
+        main.removeCallbacks(skeletonTimeout)
+        skeleton?.let { removeView(it) }
+        skeleton = null
     }
 
     // ---------------- Timer ----------------
@@ -164,5 +184,6 @@ class NativeAdSlot internal constructor(
         const val TAG = "AdsManager"
         const val MIN_INTERVAL = 30_000L
         const val MAX_AGE = 60 * 60 * 1000L
+        const val SKELETON_TIMEOUT = 10_000L
     }
 }

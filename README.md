@@ -58,12 +58,12 @@ A small Kotlin ads library for Android, built on Google's **GMA Next-Gen SDK** (
 
 ```kotlin
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://jitpack.io") }
-    }
+   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+   repositories {
+      google()
+      mavenCentral()
+      maven { url = uri("https://jitpack.io") }
+   }
 }
 ```
 
@@ -73,7 +73,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.YOUR_GITHUB_USERNAME.Nivora:nivora:1.0.0")
+   implementation("com.github.fenil-vavaiya:Nivora:1.0.1")
 }
 ```
 
@@ -374,7 +374,7 @@ A small ad that stays on screen. By default it fills the screen width, or you ca
 | `SMALL` | 320 x 100dp | `LARGE_BANNER` |
 | `MEDIUM` | 300 x 250dp | `MEDIUM_RECTANGLE` |
 
-Google sets these dimensions, so other heights aren't possible. Use a [native ad](#native) if you need full control of the layout.
+Google sets these dimensions, so other heights aren't possible. While a banner loads, a shimmering skeleton of its exact size shows in its place. Turn it off with `showSkeleton = false`. It needs a `FrameLayout` container. Use a [native ad](#native) if you need full control of the layout.
 
 Layout:
 
@@ -582,6 +582,16 @@ private fun bindNativeAd(ad: NativeAd, parent: ViewGroup): View {
 - Always show the icon when the ad has one.
 - Don't set your own click listeners on the ad views. The SDK handles clicks.
 
+#### Loading skeleton
+
+While the first ad loads, a grey copy of the layout with a moving shine shows in its place, so the screen doesn't jump when the ad arrives.
+
+- It's on by default for the ready-made sizes. Turn it off with `showSkeleton = false`.
+- It shows only before the first ad, never during a refresh.
+- It's removed when the ad loads, when loading fails, or after 10 seconds without an ad.
+- Change its colours with `@color/nivora_skeleton_bone` and `@color/nivora_skeleton_highlight`.
+- For your own layout, pass `skeletonLayoutRes = R.layout.my_skeleton`. Put the grey shapes inside a `com.roviora.nivora.NivoraShimmerLayout`, and use `@drawable/nivora_skeleton_bone` as their background.
+
 #### Auto-refresh
 
 Works the same for every size and for your own layout.
@@ -612,7 +622,7 @@ With an interval of 35 seconds and a lead time of 5 seconds:
 
 ```kotlin
 AdsManager.loadNative(this, onFailed = { /* hide the space */ }) { ad ->
-    // Bind it yourself, and call ad.destroy() when you're done
+   // Bind it yourself, and call ad.destroy() when you're done
 }
 ```
 
@@ -637,31 +647,31 @@ import com.google.firebase.Firebase
 import com.google.firebase.remoteconfig.remoteConfig
 
 private fun startAds() {
-    val rc = Firebase.remoteConfig
-    val defaults = mapOf<String, Any>(
-        "ads_enabled" to true,
-        "ads_app_open_enabled" to true,
-        "ads_interstitial_every" to 3L,
-        "ads_splash_variant" to "app_open",
-    )
+   val rc = Firebase.remoteConfig
+   val defaults = mapOf<String, Any>(
+      "ads_enabled" to true,
+      "ads_app_open_enabled" to true,
+      "ads_interstitial_every" to 3L,
+      "ads_splash_variant" to "app_open",
+   )
 
-    rc.setDefaultsAsync(defaults)
-        .continueWithTask { rc.activate() } // use what the last launch fetched
-        .addOnCompleteListener {
-            if (isFinishing || isDestroyed) return@addOnCompleteListener
+   rc.setDefaultsAsync(defaults)
+      .continueWithTask { rc.activate() } // use what the last launch fetched
+      .addOnCompleteListener {
+         if (isFinishing || isDestroyed) return@addOnCompleteListener
 
-            AdsManager.adsEnabled = rc.getBoolean("ads_enabled")
-            AdsManager.appOpenEnabled = rc.getBoolean("ads_app_open_enabled")
-            AdsManager.interstitialEvery = rc.getLong("ads_interstitial_every").toInt()
-            // Without a splash ad, call AdsManager.start(this) here instead
-            bannerView = AdsManager.showSplashAd(
-                activity = this,
-                variant = AdsManager.SplashVariant.from(rc.getString("ads_splash_variant")),
-                bannerContainer = findViewById(R.id.splashBannerContainer),
-            ) { openMainScreen() }
+         AdsManager.adsEnabled = rc.getBoolean("ads_enabled")
+         AdsManager.appOpenEnabled = rc.getBoolean("ads_app_open_enabled")
+         AdsManager.interstitialEvery = rc.getLong("ads_interstitial_every").toInt()
+         // Without a splash ad, call AdsManager.start(this) here instead
+         bannerView = AdsManager.showSplashAd(
+            activity = this,
+            variant = AdsManager.SplashVariant.from(rc.getString("ads_splash_variant")),
+            bannerContainer = findViewById(R.id.splashBannerContainer),
+         ) { openMainScreen() }
 
-            rc.fetch() // new values apply on the next launch
-        }
+         rc.fetch() // new values apply on the next launch
+      }
 }
 ```
 
@@ -704,12 +714,12 @@ import com.google.android.ump.UserMessagingPlatform
 val info = UserMessagingPlatform.getConsentInformation(this)
 
 privacyButton.isVisible = info.privacyOptionsRequirementStatus ==
-    ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
 
 privacyButton.setOnClickListener {
-    UserMessagingPlatform.showPrivacyOptionsForm(this) { error ->
-        error?.let { Log.w("Consent", it.message) }
-    }
+   UserMessagingPlatform.showPrivacyOptionsForm(this) { error ->
+      error?.let { Log.w("Consent", it.message) }
+   }
 }
 ```
 
@@ -717,9 +727,9 @@ privacyButton.setOnClickListener {
 
 ```kotlin
 val debug = ConsentDebugSettings.Builder(activity)
-    .setDebugGeography(ConsentDebugSettings.DebugGeography.DEBUG_GEOGRAPHY_EEA)
-    .addTestDeviceHashedId("YOUR_HASHED_DEVICE_ID")
-    .build()
+   .setDebugGeography(ConsentDebugSettings.DebugGeography.DEBUG_GEOGRAPHY_EEA)
+   .addTestDeviceHashedId("YOUR_HASHED_DEVICE_ID")
+   .build()
 
 ConsentRequestParameters.Builder().setConsentDebugSettings(debug).build()
 ```
@@ -730,9 +740,9 @@ To see the form again, call `UserMessagingPlatform.getConsentInformation(this).r
 
 ```kotlin
 AdsManager.onEvent = { event, format ->
-    Firebase.analytics.logEvent("ad_$event") {
-        param("ad_format", format)
-    }
+   Firebase.analytics.logEvent("ad_$event") {
+      param("ad_format", format)
+   }
 }
 ```
 
@@ -871,11 +881,11 @@ Put this at the end of the **app's** `settings.gradle.kts`, with the path to you
 
 ```kotlin
 if (providers.gradleProperty("localNivora").orNull == "true") {
-    includeBuild("../Nivora") {
-        dependencySubstitution {
-            substitute(module("com.github.YOUR_GITHUB_USERNAME.Nivora:nivora")).using(project(":nivora"))
-        }
-    }
+   includeBuild("../Nivora") {
+      dependencySubstitution {
+         substitute(module("com.github.YOUR_GITHUB_USERNAME.Nivora:nivora")).using(project(":nivora"))
+      }
+   }
 }
 ```
 

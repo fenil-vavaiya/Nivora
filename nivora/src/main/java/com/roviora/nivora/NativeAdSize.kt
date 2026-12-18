@@ -12,15 +12,15 @@ import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView
 
 /** Ready-made native ad layouts. Heights are in res/values/nivora_native.xml. */
-enum class NativeAdSize(internal val layoutRes: Int) {
+enum class NativeAdSize(internal val layoutRes: Int, internal val skeletonRes: Int) {
     /** 60dp: icon, "Ad" badge, headline, button. */
-    BANNER(R.layout.nivora_native_banner),
+    BANNER(R.layout.nivora_native_banner, R.layout.nivora_native_banner_skeleton),
 
     /** 90dp: as BANNER but larger, plus the star rating. */
-    SMALL(R.layout.nivora_native_small),
+    SMALL(R.layout.nivora_native_small, R.layout.nivora_native_small_skeleton),
 
     /** 300dp: as SMALL, plus body text and an image or video. */
-    MEDIUM(R.layout.nivora_native_medium);
+    MEDIUM(R.layout.nivora_native_medium, R.layout.nivora_native_medium_skeleton);
 
     companion object {
         /** "small" -> SMALL, for Remote Config. Unknown or null -> MEDIUM. */

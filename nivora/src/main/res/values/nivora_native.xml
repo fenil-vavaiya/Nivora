@@ -10,6 +10,9 @@
     <color name="nivora_cta_text">#FFFFFF</color>
     <color name="nivora_badge_background">#FBBC04</color>
     <color name="nivora_badge_text">#202124</color>
+    <!-- Loading skeleton. Grey with transparency, so it suits light and dark themes. -->
+    <color name="nivora_skeleton_bone">#D6DADF</color>
+    <color name="nivora_skeleton_highlight">#FFFFFF</color>
 
     <!-- Translate it, but keep the meaning: "Ad", "Advertisement" or "Sponsored". -->
     <string name="nivora_badge">Ad</string>

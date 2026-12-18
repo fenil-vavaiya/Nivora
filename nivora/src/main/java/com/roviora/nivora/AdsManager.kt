@@ -487,38 +487,86 @@ object AdsManager {
      * Call from the screen where the banner is VISIBLE (for tabs: when that tab gets selected).
      * The container stays hidden until an ad loads, so there's no empty gap.
      * Fixed sizes are centred. Use a FrameLayout that is at least as wide as the banner.
+     * With [showSkeleton], a shimmering placeholder of the banner's exact size shows while it loads
+     * (FrameLayout containers only). It goes away if no ad arrives within 10 seconds.
      * Call adView?.destroy() in onDestroy, and before you call this again for the same container.
      */
     fun showBanner(
         activity: Activity,
         container: ViewGroup,
         size: BannerAdSize = BannerAdSize.ADAPTIVE,
+        showSkeleton: Boolean = true,
     ): AdView? {
         container.visibility = View.GONE
         if (!adsEnabled || isPremium) return null
+        val adSize = size.toAdSize(activity)
         val adView = AdView(activity)
         container.removeAllViews()
-        if (size != BannerAdSize.ADAPTIVE && container is FrameLayout) {
-            val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
-            container.addView(adView, FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER_HORIZONTAL))
-        } else {
-            container.addView(adView)
+        // the AdView always fills the width
+        container.addView(adView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val density = activity.resources.displayMetrics.density
+        val screenWidthDp = (activity.resources.displayMetrics.widthPixels / density).toInt()
+        var loaded = false
+        val skeleton = if (showSkeleton && container is FrameLayout) {
+            val heightDp = size.placeholderHeightDp(activity, screenWidthDp)
+            BannerSkeleton.create(activity, heightDp).also {
+                container.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (heightDp * density).toInt()))
+                container.visibility = View.VISIBLE
+            }
+        } else null
+
+        fun hideSkeleton() {
+            if (skeleton?.parent === container) container.removeView(skeleton)
         }
+        if (skeleton != null) {
+            val width = if (size == BannerAdSize.ADAPTIVE) ViewGroup.LayoutParams.MATCH_PARENT else adSize.getWidthInPixels(activity)
+            container.addView(skeleton, FrameLayout.LayoutParams(width, adSize.getHeightInPixels(activity), Gravity.CENTER_HORIZONTAL))
+            container.visibility = View.VISIBLE
+            main.postDelayed({
+                if (!loaded && skeleton.parent === container) {
+                    hideSkeleton()
+                    container.visibility = View.GONE
+                }
+            }, 10_000L)
+        }
+
         whenReady {
-            if (!canRequest() || activity.isFinishing || activity.isDestroyed) return@whenReady
-            log("requested", "banner")
-            adView.loadAd(
-                BannerAdRequest.Builder(bannerId, size.toAdSize(activity)).build(),
+            // After one layout pass, so the container's real width is known.
+            container.post {
+                // Gone if destroy() was called, showBanner() ran again, or the splash removed it.
+                if (adView.parent !== container) return@post
+                if (!canRequest() || activity.isFinishing || activity.isDestroyed) {
+                    hideSkeleton()
+                    container.visibility = View.GONE
+                    return@post
+                }
+                val innerWidthPx = container.width - container.paddingLeft - container.paddingRight
+                val widthDp = if (innerWidthPx > 0) (innerWidthPx / density).toInt() else screenWidthDp
+                log("requested", "banner")
+                adView.loadAd(
+                    BannerAdRequest.Builder(bannerId, size.toAdSize(activity, widthDp)).build(),
                 object : AdLoadCallback<BannerAd> {
                     override fun onAdLoaded(ad: BannerAd) {
-                        main.post { container.visibility = View.VISIBLE; log("loaded", "banner") }
+                        main.post {
+                            loaded = true
+                            hideSkeleton()
+                            container.visibility = View.VISIBLE
+                            log("loaded", "banner")
+                        }
                     }
                     override fun onAdFailedToLoad(adError: LoadAdError) {
-                        main.post { log("load_failed", "banner") }
+                        main.post {
+                            if (!loaded) {
+                                hideSkeleton()
+                                container.visibility = View.GONE
+                            }
+                            log("load_failed", "banner")
+                        }
                     }
                 },
             )
-        }
+        }}
         return adView
     }
 
@@ -527,6 +575,7 @@ object AdsManager {
     /**
      * Shows a native ad in one of the ready-made layouts: BANNER (60dp), SMALL (90dp) or MEDIUM (300dp).
      * Refresh works as in the other showNative(). Use that one for your own layout.
+     * With [showSkeleton], a shimmering copy of the layout shows until the first ad arrives.
      * Returns null when ads are off. Call destroy() on the result in onDestroy.
      */
     fun showNative(
@@ -535,7 +584,11 @@ object AdsManager {
         size: NativeAdSize = NativeAdSize.MEDIUM,
         refreshIntervalMillis: Long = 0L,
         leadTimeMillis: Long = 5_000L,
-    ): NativeAdSlot? = showNative(activity, container, refreshIntervalMillis, leadTimeMillis) { ad, parent ->
+        showSkeleton: Boolean = true,
+    ): NativeAdSlot? = showNative(
+        activity, container, refreshIntervalMillis, leadTimeMillis,
+        skeletonLayoutRes = if (showSkeleton) size.skeletonRes else 0,
+    ) { ad, parent ->
         NativeAdBinder.bind(ad, parent, size)
     }
 
@@ -547,6 +600,8 @@ object AdsManager {
      * - The next ad is requested [leadTimeMillis] before the interval ends.
      * - No timer and no requests while the slot is hidden or the app is in the background.
      *
+     * [skeletonLayoutRes]: your own placeholder layout, shown until the first ad arrives (0 = none).
+     * Wrap its grey shapes in a NivoraShimmerLayout to make them shimmer.
      * [bind] inflates and fills your NativeAdView, calls registerNativeAd() and returns the view.
      * It runs again for every new ad. Returns null when ads are off.
      * Call destroy() on the result in onDestroy. It destroys the ads for you.
@@ -556,11 +611,12 @@ object AdsManager {
         container: ViewGroup,
         refreshIntervalMillis: Long = 0L,
         leadTimeMillis: Long = 5_000L,
+        skeletonLayoutRes: Int = 0,
         bind: (ad: NativeAd, parent: ViewGroup) -> View,
     ): NativeAdSlot? {
         container.removeAllViews()
         if (!adsEnabled || isPremium) return null
-        val slot = NativeAdSlot(activity, refreshIntervalMillis, leadTimeMillis, bind)
+        val slot = NativeAdSlot(activity, refreshIntervalMillis, leadTimeMillis, skeletonLayoutRes, bind)
         container.addView(slot)
         slot.load()
         return slot

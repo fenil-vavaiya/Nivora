@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Loading skeleton in dark mode -->
+    <color name="nivora_skeleton_bone">#33383F</color>
+    <color name="nivora_skeleton_highlight">#5C6570</color>
+</resources>

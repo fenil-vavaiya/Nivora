@@ -499,7 +499,6 @@ object AdsManager {
     ): AdView? {
         container.visibility = View.GONE
         if (!adsEnabled || isPremium) return null
-        val adSize = size.toAdSize(activity)
         val adView = AdView(activity)
         container.removeAllViews()
         // the AdView always fills the width
@@ -509,6 +508,7 @@ object AdsManager {
         val screenWidthDp = (activity.resources.displayMetrics.widthPixels / density).toInt()
         var loaded = false
         val skeleton = if (showSkeleton && container is FrameLayout) {
+            // Placeholder height for the screen width. The real width is measured below, before loading.
             val heightDp = size.placeholderHeightDp(activity, screenWidthDp)
             BannerSkeleton.create(activity, heightDp).also {
                 container.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (heightDp * density).toInt()))
@@ -520,9 +520,6 @@ object AdsManager {
             if (skeleton?.parent === container) container.removeView(skeleton)
         }
         if (skeleton != null) {
-            val width = if (size == BannerAdSize.ADAPTIVE) ViewGroup.LayoutParams.MATCH_PARENT else adSize.getWidthInPixels(activity)
-            container.addView(skeleton, FrameLayout.LayoutParams(width, adSize.getHeightInPixels(activity), Gravity.CENTER_HORIZONTAL))
-            container.visibility = View.VISIBLE
             main.postDelayed({
                 if (!loaded && skeleton.parent === container) {
                     hideSkeleton()
@@ -546,27 +543,28 @@ object AdsManager {
                 log("requested", "banner")
                 adView.loadAd(
                     BannerAdRequest.Builder(bannerId, size.toAdSize(activity, widthDp)).build(),
-                object : AdLoadCallback<BannerAd> {
-                    override fun onAdLoaded(ad: BannerAd) {
-                        main.post {
-                            loaded = true
-                            hideSkeleton()
-                            container.visibility = View.VISIBLE
-                            log("loaded", "banner")
-                        }
-                    }
-                    override fun onAdFailedToLoad(adError: LoadAdError) {
-                        main.post {
-                            if (!loaded) {
+                    object : AdLoadCallback<BannerAd> {
+                        override fun onAdLoaded(ad: BannerAd) {
+                            main.post {
+                                loaded = true
                                 hideSkeleton()
-                                container.visibility = View.GONE
+                                container.visibility = View.VISIBLE
+                                log("loaded", "banner")
                             }
-                            log("load_failed", "banner")
                         }
-                    }
-                },
-            )
-        }}
+                        override fun onAdFailedToLoad(adError: LoadAdError) {
+                            main.post {
+                                if (!loaded) {
+                                    hideSkeleton()
+                                    container.visibility = View.GONE
+                                }
+                                log("load_failed", "banner")
+                            }
+                        }
+                    },
+                )
+            }
+        }
         return adView
     }
 

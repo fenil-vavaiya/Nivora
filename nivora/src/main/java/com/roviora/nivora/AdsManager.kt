@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -485,10 +484,9 @@ object AdsManager {
 
     /**
      * Call from the screen where the banner is VISIBLE (for tabs: when that tab gets selected).
-     * The container stays hidden until an ad loads, so there's no empty gap.
-     * Fixed sizes are centred. Use a FrameLayout that is at least as wide as the banner.
-     * With [showSkeleton], a shimmering placeholder of the banner's exact size shows while it loads
-     * (FrameLayout containers only). It goes away if no ad arrives within 10 seconds.
+     * The banner fills the container's width. Use a container without a fixed height.
+     * With [showSkeleton], a shimmering placeholder shows while it loads (FrameLayout containers only).
+     * Without it, the container stays hidden until an ad loads. Either way, no ad = no gap.
      * Call adView?.destroy() in onDestroy, and before you call this again for the same container.
      */
     fun showBanner(
@@ -501,21 +499,18 @@ object AdsManager {
         if (!adsEnabled || isPremium) return null
         val adView = AdView(activity)
         container.removeAllViews()
-        // the AdView always fills the width
         container.addView(adView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val density = activity.resources.displayMetrics.density
         val screenWidthDp = (activity.resources.displayMetrics.widthPixels / density).toInt()
         var loaded = false
         val skeleton = if (showSkeleton && container is FrameLayout) {
-            // Placeholder height for the screen width. The real width is measured below, before loading.
             val heightDp = size.placeholderHeightDp(activity, screenWidthDp)
             BannerSkeleton.create(activity, heightDp).also {
                 container.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (heightDp * density).toInt()))
                 container.visibility = View.VISIBLE
             }
         } else null
-
         fun hideSkeleton() {
             if (skeleton?.parent === container) container.removeView(skeleton)
         }
